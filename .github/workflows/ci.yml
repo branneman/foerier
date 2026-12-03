@@ -135,7 +135,7 @@ jobs:
           retention-days: 7
 
   # Whether this push contains anything that could change either image.
-  # Watchtower redeploys within ~60 s of a `:latest` push, so building on a
+  # Production redeploys within ~60 s of a `:latest` push, so building on a
   # prose-only commit would restart production to ship a typo fix in a design
   # doc. Everything downstream of the images hangs off this one boolean —
   # notably Tier 4, which would otherwise poll forever for a SHA that was never
@@ -186,9 +186,18 @@ jobs:
             echo "deployable=false" >>"$GITHUB_OUTPUT"
           fi
 
-  # Both images, tagged with the commit SHA and `latest`. Publishing them is
-  # the whole of this repository's side of the deployment contract: what picks
-  # them up, and where they run, is the infrastructure repository's business.
+  # Both images, tagged with the commit SHA and `latest`, and signed. Publishing
+  # them is the whole of this repository's side of the deployment contract:
+  # what picks them up, and where they run, is the infrastructure repository's
+  # business.
+  #
+  # Each image is signed with cosign, keyless: the signature's certificate names
+  # this repository, this workflow file and the ref, through the job's own OIDC
+  # token, so there is no signing key anywhere to leak. The commit and the time
+  # of signing go into the signed payload as annotations, so a verifier can tell
+  # an old signed image from a new one. `:<sha>` is pushed and signed first, and
+  # only then is `:latest` pointed at that same digest, so `:latest` never names
+  # an unsigned image, not even for a moment.
   #
   # No `github.event_name` guard: `changes` carries it, and a skipped `needs`
   # skips its dependents.
@@ -199,6 +208,7 @@ jobs:
     permissions:
       contents: read
       packages: write
+      id-token: write
     strategy:
       matrix:
         include:
@@ -213,15 +223,33 @@ jobs:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
-      - uses: docker/build-push-action@v7
+      - id: build
+        uses: docker/build-push-action@v7
         with:
           context: .
           file: ${{ matrix.dockerfile }}
           push: true
           build-args: GIT_SHA=${{ github.sha }}
-          tags: |
-            ghcr.io/branneman/${{ matrix.image }}:latest
-            ghcr.io/branneman/${{ matrix.image }}:${{ github.sha }}
+          tags: ghcr.io/branneman/${{ matrix.image }}:${{ github.sha }}
+      - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+        with:
+          cosign-release: v3.1.6
+      - name: Sign the image, then point latest at it
+        env:
+          IMAGE: ghcr.io/branneman/${{ matrix.image }}
+          DIGEST: ${{ steps.build.outputs.digest }}
+        run: |
+          set -euo pipefail
+          cosign sign --yes \
+            -a commit="$GITHUB_SHA" -a signed_at="$(date +%s)" \
+            "$IMAGE@$DIGEST"
+          docker buildx imagetools create --tag "$IMAGE:latest" "$IMAGE@$DIGEST"
+          got=$(docker buildx imagetools inspect "$IMAGE:latest" \
+            --format '{{json .Manifest}}' | jq -r .digest)
+          if [ "$got" != "$DIGEST" ]; then
+            echo "::error::latest names $got, not the signed $DIGEST"
+            exit 1
+          fi
 
   # Tier 4 — the contract tier (docs/testing.md): the real deployed server, over
   # the real Caddy, at the real origin. A different claim from Tier 2s, which
@@ -259,11 +287,11 @@ jobs:
           cache: npm
       - run: npm ci
 
-      # Watchtower polls GHCR on a 60 s interval, and the container then has to
-      # start and run its migrations before it serves. Poll rather than sleep,
-      # so a fast deploy stays fast and a stuck one fails saying what it is
-      # actually serving instead of just timing out.
-      - name: Wait for Watchtower to deploy this commit
+      # A deploy picks up `:latest` within about a minute, and the container
+      # then has to start and run its migrations before it serves. Poll rather
+      # than sleep, so a fast deploy stays fast and a stuck one fails saying
+      # what it is actually serving instead of just timing out.
+      - name: Wait for the deploy of this commit
         env:
           EXPECTED: ${{ github.sha }}
         run: |
