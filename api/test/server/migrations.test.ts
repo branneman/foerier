@@ -52,7 +52,7 @@ describe('migrations', () => {
   })
 
   it('is a no-op when every migration has already run', async () => {
-    // Containers restart, and Watchtower restarts them on every deploy. A
+    // Containers restart, and every deploy restarts them. A
     // migration set that only survives a first run would take the service down
     // on the second one.
     await expect(migrateToLatest(db)).resolves.toBeUndefined()

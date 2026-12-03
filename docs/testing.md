@@ -326,10 +326,10 @@ this proves the **deployment** is correct — problems a local DB cannot surface
   `app.foerier.app`/`api.foerier.app` origins surface this);
 - CORS misconfigured for the `app.` → `api.` cross-origin.
 
-**Trigger:** on every push to `main`, after the image builds and Watchtower
-deploys — the CI job polls `GET /version` until the deployed SHA matches the
+**Trigger:** on every push to `main`, after the image builds and the deploy
+lands — the CI job polls `GET /version` until the deployed SHA matches the
 pushed commit, then runs the suite. The poll asks the **API** only, so the app
-bundle Tier 5 loads may still be one Watchtower cycle behind the SHA the API
+bundle Tier 5 loads may still be one deploy cycle behind the SHA the API
 reports; nothing in Tier 4 depends on the bundle, and Tier 5 runs minutes later.
 
 **Two files, two claims.** `deployment.test.ts` needs no Household and no

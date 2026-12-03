@@ -28,7 +28,7 @@ stack live here, and only here.
 | Versioning | SHA for deployables; **one API major in the path**; semver reserved for the contract |
 | Delivery | Vertical-slice **XP continuous delivery**; expand-contract migrations; tolerant-reader ops |
 | Slice order | 15 slices from a walking skeleton to the retired spreadsheets ([§8](#8-the-slice-plan)); story 11 split in two |
-| Hosting | Existing **Hetzner CX33** via Docker Compose + Caddy + Watchtower; landing on **GitHub Pages** |
+| Hosting | Existing **Hetzner CX33** via Docker Compose + Caddy + automatic deploys; landing on **GitHub Pages** |
 | CDN | **None.** EU-sovereign; an organic hug is absorbed by static serving + the service worker |
 
 ---
@@ -464,7 +464,7 @@ describing (§8.4).
 
 The empty deployable: the five workspaces of §7 scaffolded, `shared/` holding the
 op envelope type and an empty reducer, Docker images to GHCR, the two Caddy site
-blocks, Watchtower, `foerier_postgres` with the first Kysely migration, and the
+blocks, automatic deploys, `foerier_postgres` with the first Kysely migration, and the
 GitHub Pages workflow for `landing/`.
 
 - **Ops:** none.
@@ -1101,7 +1101,8 @@ Compose services alongside the `health` project, mirroring its proven pattern:
 - **Caddy** (already the front door on 80/443) gains two site blocks —
   `app.foerier.app` serving the static PWA, `api.foerier.app` reverse-proxying the
   Hono container on `127.0.0.1` — each with automatic Let's Encrypt TLS.
-- **Watchtower** is CD: images pushed to GHCR auto-deploy within ~60 s.
+- **Continuous deployment:** images pushed to GHCR deploy automatically, within
+  a minute or two.
 - A **separate `foerier_postgres`** container with its own volume and backups —
   with 8 GB the ~100 MB is nothing, and the database lifts off intact the day
   foerier is spun out to sell. Per-service Docker resource limits keep a foerier
@@ -1238,17 +1239,17 @@ byte-exact.
   page's meta CSP (§8.2 of [auth-design](auth-design.md), since Pages cannot
   set headers) tighten to `default-src 'none'` with no `script-src` at all.
 - **Deployment is not in this repository.** S0 asks for the Caddy site blocks,
-  Watchtower, and the compose stack. Those moved to a separate infrastructure
+  automatic deploys, and the compose stack. Those moved to a separate infrastructure
   repository so that `health` and foerier never learn about each other. This
   repo's whole side of the contract is: publish `foerier-api` and `foerier-app`
-  to GHCR tagged `:latest` and `:<sha>`, listen on a port, run migrations at
+  to GHCR tagged `:latest` and `:<sha>`, each signed by this repo's CI, listen on a port, run migrations at
   start, and answer `GET /api/v1/version`. `docker-compose.dev.yml` is local
   development only.
 - **The deployed-target Tier 5 is absent from CI** until that infrastructure
   can deploy the images. Adding a job that cannot pass would only teach us to
   ignore a red pipeline. Tier 5 runs locally against a production build in the
   meantime. Tier 4 has since landed (`1539df4`): CI's `contract` job waits for
-  Watchtower to serve the pushed SHA, then runs `npm run test:contract`. **This
+  the deploy to serve the pushed SHA, then runs `npm run test:contract`. **This
   deviation is now closed**: an `e2e-prod` job runs the `@production` specs
   against `app.foerier.app` after `contract`, and the thing that had actually
   been missing was a Household CI may destroy rather than the deploy (§12.8).

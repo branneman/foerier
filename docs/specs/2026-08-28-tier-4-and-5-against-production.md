@@ -2,7 +2,7 @@
 
 The design for running the **household-scoped contract suite** and the **Tier 5
 golden path** against the deployed box on every push to `main`, after
-Watchtower has confirmed the SHA.
+the deploy has confirmed the SHA.
 
 Both have been blocked since S2 by the same thing, and it is not the thing it
 looks like: not the golden path being incomplete, but **the absence of any way

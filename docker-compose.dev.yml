@@ -1,10 +1,10 @@
 # Local development only — a Postgres to develop and run Tier 2s against.
 #
 # This is NOT the deployment stack. How foerier is deployed (the box, the
-# shared front door, TLS, Watchtower, backups) is owned by the infrastructure
-# repository, and deliberately appears nowhere in this one: an app repo's whole
-# obligation is to publish an image, listen on a port, and answer
-# GET /api/v1/version.
+# shared front door, TLS, continuous deployment, backups) is owned by the
+# infrastructure repository, and deliberately appears nowhere in this one: an
+# app repo's whole obligation is to publish a signed image, listen on a port,
+# and answer GET /api/v1/version.
 #
 #   docker compose -f docker-compose.dev.yml up -d
 #   npm run db:setup

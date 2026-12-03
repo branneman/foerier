@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 /**
  * Tier 4 — the contract tier (`docs/testing.md`).
  *
- * These run against the deployed box after Watchtower has confirmed the pushed
+ * These run against the deployed box once the deploy has confirmed the pushed
  * SHA, and they assert the things a local Postgres and an in-process Hono can
  * never surface: that the migrations ran *there*, that Caddy forwards what the
  * API needs, that the relying party and the CORS allowlist are the production
